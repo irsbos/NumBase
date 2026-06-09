@@ -3,158 +3,103 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>متجر الأرقام الذكي</title>
+    <title>متجر خدمات SMS</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        :root {
-            --bg-color: #182533;
-            --text-color: #ffffff;
-            --accent-color: #2b71b1;
-            --card-bg: #202b36;
-            --hint-color: #7e90a2;
-            --price-color: #4ade80;
-        }
         body {
-            font-family: system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
+            font-family: Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color, #f4f4f9);
+            color: var(--tg-theme-text-color, #333);
             margin: 0;
-            padding: 12px;
-            box-sizing: border-box;
+            padding: 15px;
         }
-        *, *::before, *::after { box-sizing: border-box; }
-        .search-bar {
-            width: 100%;
-            padding: 12px;
-            border-radius: 8px;
-            border: 1px solid #2f3e4e;
-            background-color: var(--card-bg);
-            color: white;
-            font-size: 15px;
-            margin-bottom: 15px;
-            outline: none;
+        h2 {
+            text-align: center;
+            color: var(--tg-theme-button-color, #2481cc);
         }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 10px;
-        }
-        .card {
-            background-color: var(--card-bg);
-            border-radius: 10px;
-            padding: 12px;
-            border: 1px solid #25323f;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-        .title {
-            font-size: 16px;
-            font-weight: bold;
-            color: #38bdf8;
-            text-transform: uppercase;
-        }
-        .info {
-            font-size: 12px;
-            color: var(--hint-color);
-            margin: 4px 0;
-        }
-        .price {
-            font-size: 18px;
-            font-weight: bold;
-            color: var(--price-color);
-            margin: 8px 0;
-        }
-        .btn {
-            background-color: var(--accent-color);
-            color: white;
-            border: none;
-            padding: 8px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: bold;
-            font-size: 14px;
-            width: 100%;
-        }
-        .btn:active { transform: scale(0.97); }
         .loading {
             text-align: center;
-            color: var(--hint-color);
+            font-weight: bold;
             margin-top: 50px;
+        }
+        .services-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+        .card {
+            background: var(--tg-theme-secondary-bg-color, #ffffff);
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .service-name {
+            font-weight: bold;
+            font-size: 16px;
+            text-transform: uppercase;
+        }
+        .price {
+            color: #2ecc71;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+        .count {
+            font-size: 12px;
+            color: #7f8c8d;
         }
     </style>
 </head>
 <body>
 
-    <input type="text" id="search" class="search-bar" placeholder="🔍 ابحث عن تطبيق أو كود دولة..." oninput="filterData()">
-
-    <div id="loading" class="loading">جاري مزامنة المنتجات والأسعار الحية من السيرفر...</div>
-    <div class="grid" id="container"></div>
+    <h2>⚡ أسعار الخدمات الحية</h2>
+    <div id="loader" class="loading">جاري تحميل الأسعار وتحديث الهامش...</div>
+    
+    <div class="services-grid" id="services-container"></div>
 
     <script>
+        // إعلام تليجرام أن التطبيق جاهز للعمل
         const tg = window.Telegram.WebApp;
-        tg.expand(); // توسيع الواجهة لتملأ شاشة الهاتف بالكامل تلقائياً
+        tg.ready();
+        tg.expand(); // تمديد التطبيق ليأخذ الشاشة كاملة
 
-        let items = [];
-        
-        // هام جداً: استبدل هذا الرابط برابط سيرفر الباك إند الخاص بك بعد رفعه (مثال: https://api.yourdomain.com/api/prices)
-        const BACKEND_API = ""https://grizzly-backend-3i9d.onrender.com/api/prices"; 
+        // رابط الباك إند الخاص بك على Render
+        const BACKEND_URL = "https://grizzly-backend-3i9d.onrender.com/api/prices";
 
-        async function loadProducts() {
+        async function fetchPrices() {
             try {
-                const res = await fetch(BACKEND_API);
-                const result = await res.json();
-                if(result.status === "success") {
-                    items = result.data;
-                    document.getElementById("loading").style.display = "none";
-                    render(items);
+                const response = await fetch(BACKEND_URL);
+                const result = await response.json();
+                
+                if (result.status === "success") {
+                    document.getElementById('loader').style.display = 'none';
+                    const container = document.getElementById('services-container');
+                    container.innerHTML = ""; // تنظيف الحاوية
+                    
+                    // عرض أول 30 خدمة كمثال لتجنب ثقل الصفحة في أول تجربة
+                    result.data.slice(0, 30).forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = 'card';
+                        card.innerHTML = `
+                            <div class="service-name">📦 ${item.service}</div>
+                            <div class="price">${item.price} $</div>
+                            <div class="count">المتوفر: ${item.available}</div>
+                        `;
+                        container.appendChild(card);
+                    });
                 } else {
-                    document.getElementById("loading").innerText = "خطأ في جلب السيرفر للأسعار";
+                    document.getElementById('loader').innerText = "خطأ في جلب البيانات: " + result.message;
                 }
-            } catch (e) {
-                document.getElementById("loading").innerText = "فشل الاتصال بسيرفر الباك إند الـ API";
+            } catch (error) {
+                document.getElementById('loader').innerText = "فشل الاتصال بالسيرفر الخاص بك.";
             }
         }
 
-        function render(dataList) {
-            const container = document.getElementById("container");
-            container.innerHTML = "";
-            dataList.forEach(item => {
-                const div = document.createElement("div");
-                div.className = "card";
-                div.innerHTML = `
-                    <div>
-                        <div class="title">${item.service}</div>
-                        <div class="info">الدولة ID: ${item.country}</div>
-                        <div class="info">المتوفر: ${item.available} حبة</div>
-                    </div>
-                    <div>
-                        <div class="price">${item.price} <span>نقطة</span></div>
-                        <button class="btn" onclick="checkout('${item.service}', '${item.country}', ${item.price})">طلب الرقم</button>
-                    </div>
-                `;
-                container.appendChild(div);
-            });
-        }
-
-        function filterData() {
-            const query = document.getElementById("search").value.toLowerCase();
-            const filtered = items.filter(i => i.service.toLowerCase().includes(query) || i.country.toString().includes(query));
-            render(filtered);
-        }
-
-        function checkout(service, country, price) {
-            const payload = {
-                service: service,
-                country: country,
-                price: price
-            };
-            // إرسال البيانات المحددة فوراً للبوت وإغلاق واجهة المتجر تلقائياً
-            tg.sendData(JSON.stringify(payload));
-            tg.close();
-        }
-
-        loadProducts();
+        // تشغيل الدالة عند فتح التطبيق
+        fetchPrices();
     </script>
 </body>
 </html>
